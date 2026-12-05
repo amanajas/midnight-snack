@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Midnight Snack</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body {
+    margin: 0; height: 100%; background: #0b0a0c; overflow: hidden;
+    font-family: ui-rounded, "Segoe UI", system-ui, sans-serif;
+    overscroll-behavior: none;
+  }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas {
+    display: block; max-width: 100vw; max-height: 100vh; max-height: 100dvh;
+    box-shadow: 0 0 80px rgba(0,0,0,.9);
+    cursor: pointer; touch-action: none;
+  }
+  #touch { position: fixed; inset: 0; pointer-events: none; display: none; z-index: 10; }
+  body.touch #touch { display: block; }
+  #stick {
+    position: absolute; left: calc(20px + env(safe-area-inset-left)); bottom: calc(20px + env(safe-area-inset-bottom)); width: 132px; height: 132px;
+    border-radius: 50%; background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.16);
+    pointer-events: auto; touch-action: none;
+  }
+  #knob {
+    position: absolute; left: 50%; top: 50%; width: 56px; height: 56px;
+    margin: -28px 0 0 -28px; border-radius: 50%;
+    background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.3);
+  }
+  .tbtn {
+    position: absolute; display: flex; align-items: center; justify-content: center;
+    border-radius: 50%; background: rgba(255,255,255,.08);
+    border: 1px solid rgba(255,255,255,.2); color: #f4eee4;
+    font: 600 16px ui-rounded, system-ui, sans-serif; padding: 0;
+    pointer-events: auto; touch-action: none;
+    user-select: none; -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tbtn.on { background: rgba(255,212,121,.25); }
+  #btn-leap { right: calc(22px + env(safe-area-inset-right)); bottom: calc(26px + env(safe-area-inset-bottom)); width: 84px; height: 84px; font-size: 22px; }
+  #btn-knock { right: calc(118px + env(safe-area-inset-right)); bottom: calc(92px + env(safe-area-inset-bottom)); width: 64px; height: 64px; }
+  #btn-sneak { right: calc(118px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); width: 64px; height: 64px; }
+  #btn-pause { right: calc(14px + env(safe-area-inset-right)); top: calc(14px + env(safe-area-inset-top)); width: 42px; height: 42px; font-size: 13px; }
+  #rotate {
+    display: none; position: fixed; inset: 0; z-index: 30; background: #0b0a0c;
+    color: #f4eee4; align-items: center; justify-content: center; text-align: center;
+    font: 600 18px ui-rounded, system-ui, sans-serif; padding: 24px;
+  }
+  body.menu #touch { display: none; }
+  body.paused #stick,
+  body.paused #btn-leap,
+  body.paused #btn-knock,
+  body.paused #btn-sneak { opacity: .15; pointer-events: none; }
+  @media (orientation: portrait) { body.touch #rotate { display: flex; } }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Midnight Snack, a cat stealth game"></canvas>
+
+<div id="touch" aria-hidden="true">
+  <div id="stick"><div id="knob"></div></div>
+  <button id="btn-knock" class="tbtn" aria-label="Knock">E</button>
+  <button id="btn-leap" class="tbtn" aria-label="Leap">LEAP</button>
+  <button id="btn-sneak" class="tbtn" aria-label="Sneak">SNEAK</button>
+  <button id="btn-pause" class="tbtn" aria-label="Pause">II</button>
+</div>
+<div id="rotate">Rotate your device to landscape</div>
+<input id="import-file" type="file" accept=".js,.json,application/json,text/javascript" style="display:none">
+
+<script src="config.js"></script>
+<script src="levels.js"></script>
+<script src="game.js"></script>
+<script src="touch.js"></script>
+<script src="editor.js"></script>
+</body>
+</html>
