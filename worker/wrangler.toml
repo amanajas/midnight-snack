@@ -6,8 +6,8 @@ compatibility_date = "2026-12-05"
 # Then paste the id below.
 [[kv_namespaces]]
 binding = "SCORES"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
+id = "9a8fabe68b224778b3055454639d6f18"
 
-# Optional: restrict CORS to your game origin(s), comma separated.
-# [vars]
-# ALLOWED_ORIGIN = "https://yourname.github.io"
+# Restrict CORS to the published game origin.
+[vars]
+ALLOWED_ORIGIN = "https://amanajas.github.io"
