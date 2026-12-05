@@ -79,6 +79,13 @@ function apiUrl(path) {
   return API_BASE ? API_BASE + path : path.replace(/^\//, '');
 }
 
+function apiEnabled() {
+  if (API_BASE) return true;
+  if (typeof window.MS_API_LOCAL === 'boolean') return window.MS_API_LOCAL;
+  if (location.protocol === 'file:') return false;
+  return !/\.github\.io$/i.test(location.hostname);
+}
+
 const boardState = { key: '', title: '', max: 18, entries: [], remote: false, loading: false };
 
 function boardKeyDaily(date) { return `day:${date}`; }
@@ -145,6 +152,11 @@ async function loadBoard(key, title, max) {
   boardState.max = max;
   boardState.loading = true;
   boardState.entries = localBoard(key);
+  if (!apiEnabled()) {
+    boardState.remote = false;
+    boardState.loading = false;
+    return;
+  }
   try {
     const res = await fetch(apiUrl(`/api/scores?board=${encodeURIComponent(key)}`), { cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -161,6 +173,11 @@ async function loadBoard(key, title, max) {
 async function submitScore(key, stars, time, lives) {
   const entry = { name: playerName(), stars, time: +time.toFixed(2), lives };
   saveLocalScore(key, entry);
+  if (!apiEnabled()) {
+    boardState.key = key;
+    boardState.entries = mergeBoards(localBoard(key), []);
+    return;
+  }
   try {
     const res = await fetch(apiUrl('/api/scores'), {
       method: 'POST',
