@@ -19,7 +19,7 @@ const inRect = (x, y, r) => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h
 const inRoom = (x, y) => x > ROOM.l && x < ROOM.r && y > ROOM.t && y < ROOM.b;
 const near = (a, b, d) => Math.hypot(a.x - b.x, a.y - b.y) <= d;
 
-if (!Array.isArray(LEVELS) || LEVELS.length !== 6) errors.push(`expected 6 levels, got ${LEVELS && LEVELS.length}`);
+if (!Array.isArray(LEVELS) || LEVELS.length < 1 || LEVELS.length > 9) errors.push(`expected 1-9 levels, got ${LEVELS && LEVELS.length}`);
 
 LEVELS.forEach((L, i) => {
   const where = `level ${i} (${L.name})`;

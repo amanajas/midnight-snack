@@ -75,15 +75,22 @@ function saveStore(key, value) {
 // ---------------------------------------------------------------- leaderboard
 const API_BASE = String(window.MS_API_BASE || '').replace(/\/+$/, '');
 
+function sameOriginApi() {
+  if (!API_BASE) return true;
+  const h = location.hostname;
+  return h === 'localhost' || h === '127.0.0.1' || h === '::1'
+    || /^10\./.test(h) || /^192\.168\./.test(h)
+    || /^172\.(1[6-9]|2\d|3[01])\./.test(h);
+}
+
 function apiUrl(path) {
-  return API_BASE ? API_BASE + path : path.replace(/^\//, '');
+  return sameOriginApi() ? path.replace(/^\//, '') : API_BASE + path;
 }
 
 function apiEnabled() {
-  if (API_BASE) return true;
-  if (typeof window.MS_API_LOCAL === 'boolean') return window.MS_API_LOCAL;
   if (location.protocol === 'file:') return false;
-  return !/\.github\.io$/i.test(location.hostname);
+  if (typeof window.MS_API_LOCAL === 'boolean') return window.MS_API_LOCAL;
+  return sameOriginApi() ? true : !!API_BASE;
 }
 
 const boardState = { key: '', title: '', max: 18, entries: [], remote: false, loading: false };
@@ -151,6 +158,9 @@ async function loadBoard(key, title, max) {
   boardState.title = title;
   boardState.max = max;
   boardState.loading = true;
+  boardState.remote = false;
+  boardState.seq = (boardState.seq || 0) + 1;
+  const seq = boardState.seq;
   boardState.entries = localBoard(key);
   if (!apiEnabled()) {
     boardState.remote = false;
@@ -161,12 +171,14 @@ async function loadBoard(key, title, max) {
     const res = await fetch(apiUrl(`/api/scores?board=${encodeURIComponent(key)}`), { cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
+    if (seq !== boardState.seq) return;
     boardState.entries = mergeBoards(localBoard(key), data.entries || []);
     boardState.remote = true;
   } catch {
+    if (seq !== boardState.seq) return;
     boardState.remote = false;
   } finally {
-    boardState.loading = false;
+    if (seq === boardState.seq) boardState.loading = false;
   }
 }
 
@@ -386,7 +398,8 @@ const pad = {
 };
 
 function pollGamepad() {
-  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  let pads = [];
+  try { pads = navigator.getGamepads ? navigator.getGamepads() : []; } catch { pads = []; }
   const gp = pads && Array.from(pads).find((g) => g && g.connected);
   pad.connected = !!gp;
   pad.leapEdge = false;
@@ -454,6 +467,8 @@ window.addEventListener('keydown', (e) => {
     }
     return;
   }
+
+  if (e.key === 'f' || e.key === 'F') toggleFullscreen();
 
   if (game.mode === 'editor' && window.__editor) {
     window.__editor.key(e);
@@ -545,6 +560,42 @@ function togglePause() {
   else if (game.mode === 'paused') game.mode = 'playing';
 }
 
+function fullscreenElement() {
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+
+function requestFullscreen() {
+  if (fullscreenElement()) return Promise.resolve();
+  const el = document.documentElement;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!req) {
+    game.fsHint = 4;
+    return Promise.resolve();
+  }
+  let result;
+  try { result = req.call(el, { navigationUI: 'hide' }); } catch { return Promise.resolve(); }
+  return Promise.resolve(result).then(() => {
+    try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch { /* unsupported */ }
+  }).catch(() => { /* a rejected request is not the same as no support */ });
+}
+
+function exitFullscreen() {
+  const exit = document.exitFullscreen || document.webkitExitFullscreen;
+  if (exit) {
+    try { exit.call(document); } catch { /* ignore */ }
+  }
+  try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch { /* ignore */ }
+}
+
+function toggleFullscreen() {
+  if (fullscreenElement()) exitFullscreen();
+  else requestFullscreen();
+}
+
+function noteFullscreenHint(dt) {
+  game.fsHint = Math.max(0, (game.fsHint || 0) - dt);
+}
+
 function advance() {
   ensureAudio();
   if (game.mode === 'title') startRun();
@@ -589,6 +640,7 @@ function recordDaily() {
 }
 
 function startRun(index = 0, daily = false) {
+  game.playtest = false;
   game.daily = daily;
   if (daily) {
     game.modifier = 'standard';
@@ -627,7 +679,11 @@ function loadLevel(index) {
   const L = LEVELS[index];
   game.nav = buildNav(L);
   game.treats = 0;
-  game.treatList = pickTreats(L).map((t) => ({ x: t.x, y: t.y, got: false, pulse: Math.random() * TAU }));
+  const spots = pickTreats(L);
+  if (!spots.length) {
+    spots.push(cellCenter(game.nav, nearestFreeCell(game.nav, L.start.x + 40, L.start.y)));
+  }
+  game.treatList = spots.map((t) => ({ x: t.x, y: t.y, got: false, pulse: Math.random() * TAU }));
   game.objects = L.objects.map((o) => ({ x: o.x, y: o.y, type: o.type, knocked: false, fall: 0 }));
   game.mess = null;
   game.particles = [];
@@ -911,6 +967,8 @@ function moveDogToward(d, tx, ty, speed, dt) {
   const step = Math.min(speed * dt, dd);
   d.x += Math.cos(ang) * step;
   d.y += Math.sin(ang) * step;
+  d.x = clamp(d.x, ROOM.l + 16, ROOM.r - 16);
+  d.y = clamp(d.y, ROOM.t + 16, ROOM.b - 16);
   if (Math.abs(Math.cos(ang)) > 0.1) d.face = Math.cos(ang) > 0 ? 1 : -1;
 }
 
@@ -1004,6 +1062,13 @@ function nearestFreeCell(nav, x, y) {
   return i;
 }
 
+function cellCenter(nav, idx) {
+  return {
+    x: ROOM.l + (idx % nav.cols) * nav.cell + nav.cell / 2,
+    y: ROOM.t + Math.floor(idx / nav.cols) * nav.cell + nav.cell / 2,
+  };
+}
+
 function losClear(x1, y1, x2, y2) {
   const L = LEVELS[game.level];
   return !L.furniture.some((f) => segRect(x1, y1, x2, y2,
@@ -1078,18 +1143,21 @@ function findPath(nav, sx, sy, tx, ty) {
 
 function stepHuman(dt, tx, ty, speed, turnRate) {
   human.repath -= dt;
+  const goal = navBlockedAt(game.nav, tx, ty)
+    ? cellCenter(game.nav, nearestFreeCell(game.nav, tx, ty))
+    : { x: tx, y: ty };
   const stale = !human.pathTarget
-    || dist(tx, ty, human.pathTarget.x, human.pathTarget.y) > 20
+    || dist(goal.x, goal.y, human.pathTarget.x, human.pathTarget.y) > 20
     || human.repath <= 0
     || !human.path
     || human.path.length === 0;
   if (stale) {
-    human.path = findPath(game.nav, human.x, human.y, tx, ty);
-    human.pathTarget = { x: tx, y: ty };
+    human.path = findPath(game.nav, human.x, human.y, goal.x, goal.y);
+    human.pathTarget = { x: goal.x, y: goal.y };
     human.repath = 0.45;
   }
   let node = human.path && human.path[0];
-  if (!node) node = { x: tx, y: ty };
+  if (!node) node = { x: goal.x, y: goal.y };
   let d = dist(human.x, human.y, node.x, node.y);
   if (d < 5 && human.path && human.path.length > 1) {
     human.path.shift();
@@ -1102,7 +1170,7 @@ function stepHuman(dt, tx, ty, speed, turnRate) {
   const step = Math.min(speed * dt, d);
   human.x += Math.cos(ang) * step;
   human.y += Math.sin(ang) * step;
-  return dist(human.x, human.y, tx, ty) < 8;
+  return dist(human.x, human.y, goal.x, goal.y) < 8;
 }
 
 function updateHuman(dt) {
@@ -1232,6 +1300,7 @@ function startChase() {
   human.lastSeen = { x: cat.x, y: cat.y };
   human.chaseTimer = 0;
   human.alert = 100;
+  human.hear = 0;
   human.path = null;
   human.shout = 0.45;
   sfx.chase();
@@ -1358,7 +1427,7 @@ function updatePickups(dt) {
   }
 
   const L = LEVELS[game.level];
-  if (game.treats >= 5 && game.clearTimer <= 0) {
+  if (game.treatList.length > 0 && game.treats >= game.treatList.length && game.clearTimer <= 0) {
     if (cat.z < 18 && dist(cat.x, cat.y, 900, 540) < 34) {
       game.clearTimer = 1.6;
       sfx.win();
@@ -1447,7 +1516,18 @@ function draw() {
     return;
   }
   const L = LEVELS[game.level];
+  const touchUI = document.body.classList.contains('touch');
+  const zoom = touchUI ? 1.3 : 1;
+
   ctx.save();
+  if (zoom !== 1) {
+    const vw = W / zoom;
+    const vh = H / zoom;
+    const cx = clamp(cat.x, vw / 2, W - vw / 2);
+    const cy = clamp(cat.y, vh / 2, H - vh / 2);
+    ctx.translate(W / 2 - cx * zoom, H / 2 - cy * zoom);
+    ctx.scale(zoom, zoom);
+  }
   if (game.shake > 0 && !game.reduceMotion) {
     ctx.translate((Math.random() - 0.5) * 6 * game.shake, (Math.random() - 0.5) * 6 * game.shake);
   }
@@ -1463,6 +1543,8 @@ function draw() {
   drawParticles();
   drawHuman(L);
   if (game.mode !== 'title') drawCat();
+  ctx.restore();
+
   if (game.mode !== 'title') drawHUD(L);
 
   if (game.flash > 0) {
@@ -1472,7 +1554,6 @@ function draw() {
   if (game.caughtText > 0) {
     text('CAUGHT!', W / 2, H / 2 - 40, 54, `rgba(255,120,120,${Math.min(1, game.caughtText)})`, 'center', 800);
   }
-  ctx.restore();
 
   drawVignette();
   drawThreatCue();
@@ -1870,7 +1951,7 @@ function drawDog() {
 
 function drawFlap() {
   const x = 900, y = 540;
-  const active = game.treats >= 5;
+  const active = game.treatList.length > 0 && game.treats >= game.treatList.length;
   ctx.save();
   ctx.translate(x, y);
   const glow = active ? 0.35 + Math.sin(performance.now() / 260) * 0.15 : 0.08;
@@ -2179,7 +2260,8 @@ function drawHUD(L) {
     text(`Challenge: ${modifierLabel()}`, W / 2, 68, 11, '#ffb84d', 'center', 700);
   }
 
-  for (let i = 0; i < 5; i++) {
+  const pips = Math.max(1, game.treatList.length);
+  for (let i = 0; i < pips; i++) {
     const x = 300 + i * 26, y = 34;
     ctx.beginPath();
     ctx.arc(x, y, 7, 0, TAU);
@@ -2211,9 +2293,12 @@ function drawHUD(L) {
     ctx.globalAlpha = 1;
   }
 
-  if (game.treats >= 5 && game.clearTimer <= 0) {
+  if (game.treatList.length > 0 && game.treats >= game.treatList.length && game.clearTimer <= 0) {
     const a = 0.6 + Math.sin(performance.now() / 300) * 0.25;
     text('The flap is open — get out!', W / 2, 92, 14, `rgba(159,224,192,${a})`, 'center', 700);
+  }
+  if (game.fsHint > 0) {
+    text('Fullscreen is not available here — on iPhone use Add to Home Screen', W / 2, 112, 12, 'rgba(255,184,77,0.9)', 'center', 600);
   }
 }
 
@@ -2363,6 +2448,7 @@ function drawPause() {
     ['M', `sound: ${muted ? 'off' : 'on'}`],
     ['V', `reduced motion: ${game.reduceMotion ? 'on' : 'off'}`],
     ['K', 'rebind keys'],
+    ['F', 'fullscreen'],
   ];
   rows.forEach(([k, v], i) => {
     const yy = y + 92 + i * 25;
@@ -2450,6 +2536,7 @@ const STEP = 1 / 120;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  noteFullscreenHint(dt);
   pollGamepad();
   if (pad.startEdge) {
     pad.startEdge = false;
@@ -2483,7 +2570,10 @@ if (Array.isArray(savedLevels) && savedLevels.length) {
 }
 
 window.addEventListener('resize', resize);
+for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) {
+  document.addEventListener(ev, () => setTimeout(resize, 120));
+}
 resize();
 loadLevel(0);
 requestAnimationFrame(frame);
-window.__ms = { game, cat, human, LEVELS, touch, ensureAudio, togglePause, boardState, startRun, shippedLevels: SHIPPED_LEVELS, apiBase: API_BASE, get bindings() { return bindings; }, get pad() { return pad; } };
+window.__ms = { game, cat, human, LEVELS, touch, ensureAudio, togglePause, toggleFullscreen, requestFullscreen, fullscreenElement, boardState, startRun, shippedLevels: SHIPPED_LEVELS, apiBase: API_BASE, get bindings() { return bindings; }, get pad() { return pad; } };

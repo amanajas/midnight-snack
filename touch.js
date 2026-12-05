@@ -73,6 +73,14 @@
   button('btn-knock', () => { if (playing()) T.knockEdge = true; });
   button('btn-sneak', () => { T.sneak = true; }, () => { T.sneak = false; });
   button('btn-pause', () => { api.togglePause(); });
+  button('btn-fs', () => { api.toggleFullscreen(); });
+
+  // First touch anywhere: try to enter fullscreen while we still have the gesture.
+  const firstTouch = () => {
+    if (!api.fullscreenElement()) api.requestFullscreen();
+    window.removeEventListener('pointerdown', firstTouch, true);
+  };
+  window.addEventListener('pointerdown', firstTouch, true);
 
   function syncMenu() {
     const m = api.game.mode;

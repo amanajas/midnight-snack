@@ -114,8 +114,14 @@
 
   function playtest() {
     applyLevels();
-    api.game.playtest = true;
     api.startRun(ed.index);
+    api.game.playtest = true;
+  }
+
+  function exitEditor() {
+    applyLevels();
+    api.game.playtest = false;
+    api.game.mode = 'title';
   }
 
   function validateLevel(L) {
@@ -138,9 +144,9 @@
   function buttonRect(i, row) {
     const widths = row === 0
       ? [76, 112, 108, 62, 70, 56, 52, 58, 56, 58]
-      : [70, 78, 80, 64, 68, 86, 78, 84, 76];
+      : [70, 78, 80, 64, 68, 86, 78, 84, 76, 58];
     const labels0 = ['Select', `Furn: ${ed.furnitureType}`, `Obj: ${ed.objectType}`, 'Treat', 'Patrol', 'Hide', 'Wet', 'Creak', 'Dog', 'Start'];
-    const labels1 = ['Save', 'Export', 'Play (P)', 'Undo', 'Reset', '◀ Level', 'Level ▶', 'Rename', 'Import'];
+    const labels1 = ['Save', 'Export', 'Play (P)', 'Undo', 'Reset', '◀ Level', 'Level ▶', 'Rename', 'Import', 'Exit'];
     const y = row === 0 ? 44 : 82;
     const h = row === 0 ? 32 : 28;
     let x = 16;
@@ -151,7 +157,7 @@
   function buildButtons() {
     ed.buttons = [];
     for (let i = 0; i < 10; i++) ed.buttons.push({ ...buttonRect(i, 0), act: () => palette(i) });
-    for (let i = 0; i < 9; i++) ed.buttons.push({ ...buttonRect(i, 1), act: () => action(i) });
+    for (let i = 0; i < 10; i++) ed.buttons.push({ ...buttonRect(i, 1), act: () => action(i) });
   }
 
   function palette(i) {
@@ -181,6 +187,7 @@
     else if (i === 6) switchLevel(1);
     else if (i === 7) rename();
     else if (i === 8) importLevels();
+    else if (i === 9) exitEditor();
   }
 
   function undo() {
@@ -283,7 +290,7 @@
 
   function parseLevelsFile(text) {
     let data;
-    const trimmed = String(text).trim();
+    const trimmed = String(text).replace(/^\uFEFF/, '').trim();
     try {
       data = JSON.parse(trimmed);
     } catch {
@@ -372,6 +379,7 @@
   function removeSelected() {
     if (!ed.selected) return;
     const sel = ed.selected;
+    if (sel.kind === 'start') { flash('Start cannot be deleted'); return; }
     const L = level();
     snapshot();
     if (sel.kind === 'furniture') L.furniture.splice(sel.i, 1);

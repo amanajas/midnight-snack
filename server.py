@@ -95,6 +95,8 @@ def rate_ok(ip: str) -> bool:
 
 
 class Handler(SimpleHTTPRequestHandler):
+    allow_origin = ""
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=ROOT, **kwargs)
 
@@ -102,14 +104,39 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path.startswith("/api/"):
             super().log_message(fmt, *args)
 
+    def _cors(self) -> dict:
+        if not self.allow_origin:
+            return {}
+        headers = {
+            "Access-Control-Allow-Origin": self.allow_origin,
+            "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+            "Access-Control-Allow-Headers": "Content-Type",
+            "Access-Control-Max-Age": "86400",
+        }
+        if self.allow_origin != "*":
+            headers["Vary"] = "Origin"
+        return headers
+
     def _json(self, code: int, payload: dict) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
+        for key, value in self._cors().items():
+            self.send_header(key, value)
         self.end_headers()
         self.wfile.write(body)
+
+    def do_OPTIONS(self):
+        if urlparse(self.path).path != "/api/scores":
+            self.send_response(404)
+            self.end_headers()
+            return
+        self.send_response(204)
+        for key, value in self._cors().items():
+            self.send_header(key, value)
+        self.end_headers()
 
     def do_GET(self):
         parsed = urlparse(self.path)
@@ -188,7 +215,10 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8080)
+    ap.add_argument("--allow-origin", default="",
+                    help="CORS origin for /api/scores (e.g. https://you.github.io, or *)")
     args = ap.parse_args()
+    Handler.allow_origin = args.allow_origin
     srv = ThreadingHTTPServer((args.host, args.port), Handler)
     print(f"Midnight Snack on http://{args.host}:{args.port}  (scores: {SCORES})")
     try:
