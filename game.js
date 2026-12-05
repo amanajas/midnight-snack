@@ -2251,7 +2251,8 @@ function drawHUD(L) {
   ctx.fillStyle = 'rgba(255,255,255,0.05)';
   ctx.fillRect(0, 73, W, 1);
 
-  text(L.name, 28, 30, 19, '#f4eee4', 'left', 700);
+  const hudBig = document.body.classList.contains('touch') ? 1.15 : 1;
+  text(L.name, 28, 30, 19 * hudBig, '#f4eee4', 'left', 700);
   text(`${game.level + 1} / ${LEVELS.length}`, 28, 52, 12, 'rgba(244,238,228,0.45)', 'left', 600);
   if (game.daily) {
     text(`Daily ${game.dailyDate}`, W / 2, 52, 11, '#8fd0c6', 'center', 700);
@@ -2274,22 +2275,22 @@ function drawHUD(L) {
       ctx.fill();
     }
   }
-  text('treats', 292, 52, 10, 'rgba(244,238,228,0.4)', 'left', 600);
+  text('treats', 292, 52, 10 * hudBig, 'rgba(244,238,228,0.4)', 'left', 600);
 
   for (let i = 0; i < 9; i++) paw(600 + i * 18, 34, i < game.lives ? '#f4eee4' : 'rgba(255,255,255,0.12)');
-  text('nine lives', 592, 52, 10, 'rgba(244,238,228,0.4)', 'left', 600);
+  text('nine lives', 592, 52, 10 * hudBig, 'rgba(244,238,228,0.4)', 'left', 600);
 
   const mm = Math.floor(game.time / 60);
   const ss = Math.floor(game.time % 60).toString().padStart(2, '0');
-  text(`${mm}:${ss}`, W - 28, 30, 18, '#f4eee4', 'right', 700);
-  text('Esc pause · M mute', W - 28, 52, 10, 'rgba(244,238,228,0.4)', 'right', 600);
+  text(`${mm}:${ss}`, W - 28, 30, 18 * hudBig, '#f4eee4', 'right', 700);
+  text(document.body.classList.contains('touch') ? 'II pause · M mute' : 'Esc pause · M mute', W - 28, 52, 10 * hudBig, 'rgba(244,238,228,0.4)', 'right', 600);
 
   if (game.hint > 0) {
     ctx.globalAlpha = Math.min(1, game.hint);
     const touchOn = document.body.classList.contains('touch');
     text(touchOn && game.level === 0
       ? 'Stick moves · SNEAK keeps you quiet · LEAP onto furniture · E knocks'
-      : game.hintText, W / 2, 92, 13, 'rgba(255,240,210,0.85)', 'center', 600);
+      : game.hintText, W / 2, 94, touchOn ? 16 : 13, 'rgba(255,240,210,0.85)', 'center', 600);
     ctx.globalAlpha = 1;
   }
 
@@ -2352,20 +2353,24 @@ function drawTitle() {
   }
   ctx.restore();
 
-  text('MIDNIGHT SNACK', W / 2, 360, 56, '#f7f0e2', 'center', 800);
-  text("a cat burglar's night", W / 2, 402, 18, 'rgba(247,240,226,0.55)', 'center', 500);
+  const touchUI = document.body.classList.contains('touch');
+  const ts = touchUI ? 1.28 : 1;
+  text('MIDNIGHT SNACK', W / 2, 352, 54 * ts, '#f7f0e2', 'center', 800);
+  text("a cat burglar's night", W / 2, 396, 18 * ts, 'rgba(247,240,226,0.55)', 'center', 500);
   const a = 0.6 + Math.sin(performance.now() / 420) * 0.35;
-  text('Press Enter to prowl', W / 2, 450, 20, `rgba(255,212,121,${a})`, 'center', 700);
-  text(`C: challenge — ${modifierLabel()}`, W / 2, 476, 14, 'rgba(255,184,77,0.85)', 'center', 600);
+  text(touchUI ? 'Tap to prowl' : 'Press Enter to prowl', W / 2, 438, 22 * ts, `rgba(255,212,121,${a})`, 'center', 700);
+  text(`C: challenge — ${modifierLabel()}`, W / 2, 474, 15 * ts, 'rgba(255,184,77,0.85)', 'center', 600);
   const dailyBest = loadStore('ms-daily', null);
   const dailyToday = dailyBest && dailyBest.date === todayKey();
   text(`D: daily — ${dailyToday ? `${dailyBest.stars}/${LEVELS.length * 3} · ${fmt(dailyBest.time)}` : 'not played today'}`,
-    W / 2, 498, 13, 'rgba(143,208,198,0.85)', 'center', 600);
-  text(`L: board · N: name (${playerName()}) · E: level editor`, W / 2, 520, 13, 'rgba(247,240,226,0.55)', 'center', 600);
-  text('Steal five treats · leap onto the furniture · knock glass, books or plants · escape the flap',
-    W / 2, 544, 11, 'rgba(247,240,226,0.4)', 'center', 500);
+    W / 2, 500, 15 * ts, 'rgba(143,208,198,0.85)', 'center', 600);
+  text(`L: board · N: name (${playerName()}) · E: level editor`, W / 2, 526, 14 * ts, 'rgba(247,240,226,0.55)', 'center', 600);
+  if (!touchUI) {
+    text('Steal five treats · leap onto the furniture · knock glass, books or plants · escape the flap',
+      W / 2, 550, 11, 'rgba(247,240,226,0.4)', 'center', 500);
+  }
   text(LEVELS.map((L, i) => `${i + 1} ${L.name.replace('The ', '')}`).join(' · ').slice(0, 120),
-    W / 2, 566, 10, 'rgba(255,212,121,0.45)', 'center', 600);
+    W / 2, 570, 12 * ts, 'rgba(255,212,121,0.45)', 'center', 600);
 }
 
 function drawThreatCue() {
